@@ -1,0 +1,24 @@
+{
+  "date": "2026-11-28",
+  "generated_at": "2026-11-28T12:16:33Z",
+  "elapsed_s": 1102,
+  "targets": 52043,
+  "outcomes": {
+    "dns_error": 993,
+    "not_found": 1349,
+    "auth_required": 16012,
+    "ok": 27838,
+    "protocol_error": 2238,
+    "transport_error": 2534,
+    "invalid_body": 380,
+    "tls_error": 370,
+    "probe_crash": 25,
+    "timeout": 304
+  },
+  "scored": 27838,
+  "score_median": 89.5,
+  "score_mean": 79.5,
+  "score_p90": 100.0,
+  "file": "2026-11-28.jsonl",
+  "rule_version": "1.2.0"
+}
