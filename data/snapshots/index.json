@@ -1,5 +1,5 @@
 {
-  "updated_at": "2026-11-28T12:18:28Z",
+  "updated_at": "2026-11-29T12:33:00Z",
   "snapshots": [
     "2026-11-09.jsonl.gz",
     "2026-11-10.jsonl.gz",
@@ -20,9 +20,10 @@
     "2026-11-25.jsonl.gz",
     "2026-11-26.jsonl.gz",
     "2026-11-27.jsonl.gz",
-    "2026-11-28.jsonl.gz"
+    "2026-11-28.jsonl.gz",
+    "2026-11-29.jsonl.gz"
   ],
-  "count": 20,
+  "count": 21,
   "pruned": 0,
   "new_this_run": 1
 }
