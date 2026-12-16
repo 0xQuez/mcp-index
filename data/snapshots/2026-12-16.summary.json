@@ -1,0 +1,24 @@
+{
+  "date": "2026-12-16",
+  "generated_at": "2026-12-16T15:04:53Z",
+  "elapsed_s": 1782,
+  "targets": 67607,
+  "outcomes": {
+    "auth_required": 21466,
+    "dns_error": 1256,
+    "tls_error": 440,
+    "ok": 36419,
+    "protocol_error": 2396,
+    "transport_error": 2656,
+    "invalid_body": 399,
+    "not_found": 2086,
+    "probe_crash": 26,
+    "timeout": 463
+  },
+  "scored": 36418,
+  "score_median": 89.5,
+  "score_mean": 81.3,
+  "score_p90": 100.0,
+  "file": "2026-12-16.jsonl",
+  "rule_version": "1.2.0"
+}
