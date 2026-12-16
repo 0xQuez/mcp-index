@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { BASE_PATH } from "./base-path";
 
 type Row = {
   n: string;
@@ -41,7 +42,7 @@ export default function Leaderboard() {
 
   useEffect(() => {
     let alive = true;
-    fetch("/data/servers.json")
+    fetch(`${BASE_PATH}/data/servers.json`)
       .then((r) => {
         if (!r.ok) throw new Error(`HTTP ${r.status}`);
         return r.json();

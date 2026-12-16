@@ -70,10 +70,10 @@ jobs:
           print("data gate passed")
           PY
 
-      - name: Build the site
+      - name: Build and check the site
         run: |
           npm ci --no-audit --no-fund
-          npm run build
+          node scripts/check-pages-export.mjs
 
       - name: Commit snapshot and aggregate
         run: |
@@ -86,3 +86,14 @@ jobs:
             git commit -m "data: snapshot $(date -u +%Y-%m-%d)"
             git push
           fi
+
+  # Publish the site to GitHub Pages after the snapshot commit, so the deployed data is today's.
+  # A push made with GITHUB_TOKEN does not trigger pages.yml, so it is called from here.
+  deploy-pages:
+    needs: snapshot
+    if: github.ref == 'refs/heads/main'
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    uses: ./.github/workflows/pages.yml
