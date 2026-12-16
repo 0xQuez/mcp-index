@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import Leaderboard from "./leaderboard";
+import { BASE_PATH } from "./base-path";
 
 type Summary = {
   date: string;
@@ -78,7 +79,7 @@ export default function Page() {
         <nav>
           <a href="#context-tax">Context tax</a>
           <a href="#servers">Servers</a>
-          <a href="/data/servers.json">JSON</a>
+          <a href={`${BASE_PATH}/data/servers.json`}>JSON</a>
           <a href="https://github.com/0xQuez/mcp-index">Source</a>
         </nav>
       </div>
@@ -240,8 +241,8 @@ export default function Page() {
           <a href="https://github.com/0xQuez/mcp-index/blob/main/docs/SCORING.md">docs/SCORING.md</a>.
         </span>
         <span>
-          <a href="/data/servers.json">servers.json</a>{" "}
-          <a href="/data/summary.json">summary.json</a>
+          <a href={`${BASE_PATH}/data/servers.json`}>servers.json</a>{" "}
+          <a href={`${BASE_PATH}/data/summary.json`}>summary.json</a>
         </span>
       </footer>
     </main>
