@@ -5,8 +5,7 @@
   "scripts": {
     "data": "node scripts/build-data.mjs",
     "dev": "npm run data && next dev",
-    "build": "npm run data && next build",
-    "start": "next start"
+    "build": "npm run data && next build"
   },
   "dependencies": {
     "next": "15.5.31",

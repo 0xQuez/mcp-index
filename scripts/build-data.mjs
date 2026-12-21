@@ -38,10 +38,6 @@ fs.writeFileSync(
   "public/data/servers.json",
   JSON.stringify({ date: summary.date, count: rows.length, servers: rows }),
 );
-fs.writeFileSync(
-  "public/data/servers-full.json",
-  JSON.stringify({ date: summary.date, count: rows.length, servers: rows }),
-);
 const { servers: _omit, ...summaryOnly } = summary;
 fs.writeFileSync("public/data/summary.json", JSON.stringify(summaryOnly));
 

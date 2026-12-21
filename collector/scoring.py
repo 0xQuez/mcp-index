@@ -24,10 +24,6 @@ WEIGHTS = {
 RULE_VERSION = "1.2.0"
 
 
-def probe_ok():
-    return "ok"
-
-
 def _ratio(num, den):
     if not den:
         return None
@@ -121,7 +117,7 @@ def grade_for(score):
 def score(rec):
     # Only a server we could actually interrogate gets a score.
     # An auth-gated or dead server is unknown, not bad.
-    if rec.get("outcome") != probe_ok():
+    if rec.get("outcome") != "ok":
         return {
             "score": None,
             "grade": None,

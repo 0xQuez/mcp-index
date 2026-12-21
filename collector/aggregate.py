@@ -124,11 +124,6 @@ def main():
     for label, lo, hi in BUCKETS:
         hist.append({"bucket": label, "count": sum(1 for t in tokens if lo <= t < hi)})
 
-    leaderboard = sorted(
-        (r for r in scored if "est_tokens" in r.get("stats", {})),
-        key=lambda r: (-r["score"]["score"], r["stats"]["est_tokens"]),
-    )[:100]
-
     def row(r):
         s = r["stats"]
         return {
@@ -184,18 +179,13 @@ def main():
         "score_median": statistics.median([r["score"]["score"] for r in scored])
         if scored
         else None,
-        "leaderboard": [row(r) for r in leaderboard],
         "servers": [dict(row(r), description=(r.get("description") or "")[:200]) for r in kept],
     }
 
     os.makedirs(os.path.dirname(args.out), exist_ok=True)
     with open(args.out, "w", encoding="utf-8") as fh:
         json.dump(payload, fh, indent=1)
-    print(
-        json.dumps(
-            {k: v for k, v in payload.items() if k not in ("leaderboard", "servers")}, indent=2
-        )[:2000]
-    )
+    print(json.dumps({k: v for k, v in payload.items() if k != "servers"}, indent=2)[:2000])
     print(f"wrote {args.out} ({os.path.getsize(args.out)} bytes)")
 
 

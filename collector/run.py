@@ -41,10 +41,6 @@ def build_targets(max_pages=None):
                 "url": url,
                 "version": server.get("version"),
                 "repository": (server.get("repository") or {}).get("url"),
-                "published_at": (
-                    (entry.get("_meta") or {}).get("io.modelcontextprotocol.registry/official")
-                    or {}
-                ).get("publishedAt"),
             }
         )
     return targets
