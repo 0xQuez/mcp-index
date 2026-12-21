@@ -48,7 +48,9 @@ def digest_dir(d):
 def publish(d, *extra):
     proc = subprocess.run(
         [sys.executable, os.path.join(ROOT, "collector", "publish.py"), "--dir", d, *extra],
-        capture_output=True, text=True, cwd=ROOT,
+        capture_output=True,
+        text=True,
+        cwd=ROOT,
     )
     if proc.returncode != 0:
         raise RuntimeError(f"publish.py failed:\n{proc.stdout}\n{proc.stderr}")
@@ -59,8 +61,13 @@ def rule_version(ref=None):
         with open(os.path.join(ROOT, "collector", "scoring.py"), encoding="utf-8") as fh:
             src = fh.read()
     else:
-        src = subprocess.run(["git", "show", f"{ref}:collector/scoring.py"], capture_output=True,
-                             text=True, cwd=ROOT, check=True).stdout
+        src = subprocess.run(
+            ["git", "show", f"{ref}:collector/scoring.py"],
+            capture_output=True,
+            text=True,
+            cwd=ROOT,
+            check=True,
+        ).stdout
     m = re.search(r'^RULE_VERSION\s*=\s*"([^"]+)"', src, re.M)
     return m.group(1) if m else None
 
@@ -82,7 +89,9 @@ def behaviour_checks(problems):
                 shutil.copy2(os.path.join(src, s), os.path.join(d, s))
         # An index that matches the copied subset, so only publish.py can change it.
         with open(os.path.join(d, "index.json"), "w", encoding="utf-8") as fh:
-            json.dump({"snapshots": sorted(n for n in os.listdir(d) if n.endswith(".jsonl.gz"))}, fh)
+            json.dump(
+                {"snapshots": sorted(n for n in os.listdir(d) if n.endswith(".jsonl.gz"))}, fh
+            )
 
         # 1. Idempotent rerun.
         before = digest_dir(d)
@@ -96,7 +105,8 @@ def behaviour_checks(problems):
             print(f"ok: rerunning publish.py left {len(before)} existing files byte-identical")
 
         # 2. Deterministic gzip for a newly compressed snapshot.
-        raw = gzip.decompress(open(os.path.join(src, snaps[-1]), "rb").read())
+        with open(os.path.join(src, snaps[-1]), "rb") as fh:
+            raw = gzip.decompress(fh.read())
         outs = []
         for stamp in (1_000_000_000, 1_700_000_000):
             nd = os.path.join(tmp, f"new{stamp}")
@@ -106,7 +116,8 @@ def behaviour_checks(problems):
             time.sleep(0.01)
             publish(nd)
             gz = os.path.join(nd, "2030-01-01.jsonl.gz")
-            outs.append(open(gz, "rb").read())
+            with open(gz, "rb") as fh:
+                outs.append(fh.read())
             os.utime(gz, (stamp, stamp))
         header_mtime = int.from_bytes(outs[0][4:8], "little")
         if outs[0] != outs[1]:
@@ -119,7 +130,7 @@ def behaviour_checks(problems):
         # 3. Pruning by filename date with fresh mtimes.
         pd = os.path.join(tmp, "prune")
         os.makedirs(pd)
-        today = dt.datetime.now(dt.timezone.utc).date()
+        today = dt.datetime.now(dt.UTC).date()
         old = (today - dt.timedelta(days=KEEP_DAYS + 10)).isoformat()
         recent = (today - dt.timedelta(days=1)).isoformat()
         for date in (old, recent):
@@ -134,20 +145,36 @@ def behaviour_checks(problems):
         elif f"{recent}.jsonl.gz" not in left:
             problems.append(f"recent snapshot {recent} was pruned")
         else:
-            print(f"ok: pruning uses the filename date ({old} pruned, {recent} kept, all mtimes fresh)")
+            print(
+                f"ok: pruning uses the filename date ({old} pruned, {recent} kept, all mtimes fresh)"
+            )
 
 
 def range_check(base, problems):
     head_rule, base_rule = rule_version(), rule_version(base)
     if head_rule != base_rule:
-        print(f"skip: RULE_VERSION changed {base_rule} -> {head_rule}; rescoring history is allowed")
+        print(
+            f"skip: RULE_VERSION changed {base_rule} -> {head_rule}; rescoring history is allowed"
+        )
         return
     # Compare the base with the working tree, so the check also sees uncommitted changes.
     merge_base = base
-    at_base = set(subprocess.run(["git", "ls-tree", "-r", "--name-only", merge_base, "data/snapshots"],
-                                 capture_output=True, text=True, cwd=ROOT, check=True).stdout.split())
-    diff = subprocess.run(["git", "diff", "--name-status", merge_base, "--", "data/snapshots"],
-                          capture_output=True, text=True, cwd=ROOT, check=True).stdout.splitlines()
+    at_base = set(
+        subprocess.run(
+            ["git", "ls-tree", "-r", "--name-only", merge_base, "data/snapshots"],
+            capture_output=True,
+            text=True,
+            cwd=ROOT,
+            check=True,
+        ).stdout.split()
+    )
+    diff = subprocess.run(
+        ["git", "diff", "--name-status", merge_base, "--", "data/snapshots"],
+        capture_output=True,
+        text=True,
+        cwd=ROOT,
+        check=True,
+    ).stdout.splitlines()
     dates = sorted(m.group(1) for p in at_base if (m := SNAP_RE.match(p)))
     newest = dt.date.fromisoformat(dates[-1]) if dates else None
     bad = []

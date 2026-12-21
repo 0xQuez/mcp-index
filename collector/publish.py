@@ -21,8 +21,8 @@ import re
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import probe  # noqa: E402
-import scoring  # noqa: E402
+import probe
+import scoring
 
 NAME = re.compile(r"^(\d{4}-\d{2}-\d{2})\.jsonl(\.gz)?$")
 
@@ -89,9 +89,11 @@ def main(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument("--dir", default="data/snapshots")
     ap.add_argument("--keep-days", type=int, default=90)
-    ap.add_argument("--today", default=None, help="UTC date (YYYY-MM-DD) used for pruning; default today")
+    ap.add_argument(
+        "--today", default=None, help="UTC date (YYYY-MM-DD) used for pruning; default today"
+    )
     args = ap.parse_args(argv)
-    today = dt.date.fromisoformat(args.today) if args.today else dt.datetime.now(dt.timezone.utc).date()
+    today = dt.date.fromisoformat(args.today) if args.today else dt.datetime.now(dt.UTC).date()
 
     # Rescore only snapshots written under an older rule version.
     for name in sorted(os.listdir(args.dir)):
@@ -147,7 +149,7 @@ def main(argv=None):
             previous = json.load(fh)
     # Only rewrite the index when the snapshot list changes, so reruns leave no diff.
     if previous.get("snapshots") != files:
-        index["updated_at"] = dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        index["updated_at"] = dt.datetime.now(dt.UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
         with open(index_path, "w", encoding="utf-8") as fh:
             json.dump({**index, "pruned": pruned, "new_this_run": len(compressed)}, fh, indent=2)
     print(json.dumps({**index, "pruned": pruned, "new_this_run": len(compressed)}, indent=2))
