@@ -100,6 +100,8 @@ def main():
         in ("dns_error", "not_found", "transport_error", "tls_error", "timeout", "invalid_body")
         else "protocol_error"
         if r.get("outcome") == "protocol_error"
+        else "probe_crash"
+        if r.get("outcome") == "probe_crash"
         else "call_not_testable"
         for r in records
         if not verified(r)
