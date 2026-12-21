@@ -6,6 +6,7 @@ endpoint, and return a record of what actually happened, with evidence.
 
 from __future__ import annotations
 
+import contextlib
 import json
 import re
 import socket
@@ -19,7 +20,7 @@ PROTOCOL_VERSION = "2025-06-18"
 USER_AGENT = "mcp-index/0.1 (+https://github.com/0xQuez/mcp-index)"
 MAX_BODY = 2_000_000
 ERROR_MODES = ("error_object", "result_iserror", "result_text_error")
-TESTABLE_MODES = ERROR_MODES + ("silent_success",)
+TESTABLE_MODES = (*ERROR_MODES, "silent_success")
 KNOWN_TEXT_ERROR = re.compile(
     r"(?i)\b(unknown tool|tool not found|invalid tool|no such tool|"
     r"not found|error|invalid|unrecogni[sz]ed)\b"
@@ -57,16 +58,14 @@ def _request(url, payload=None, sid=None, timeout=20, method=None):
             return resp.status, dict(resp.headers), raw, None
     except urllib.error.HTTPError as exc:
         raw = b""
-        try:
+        with contextlib.suppress(Exception):  # an unreadable error body is still an HTTP error
             raw = exc.read(4096)
-        except Exception:
-            pass
         return exc.code, dict(exc.headers or {}), raw, f"HTTP {exc.code}"
-    except socket.timeout:
+    except TimeoutError:
         return None, {}, b"", "timeout"
     except urllib.error.URLError as exc:
         reason = getattr(exc, "reason", exc)
-        if isinstance(reason, socket.timeout):
+        if isinstance(reason, TimeoutError):
             return None, {}, b"", "timeout"
         text = str(reason)
         if "Name or service not known" in text or "nodename nor servname" in text:
@@ -137,18 +136,8 @@ def refine_mode(rec):
     return rec
 
 
-def _dict(value):
-    """Return value if it is a dict, else an empty dict. Servers send any JSON shape."""
-    return value if isinstance(value, dict) else {}
-
-
-def _text(value):
-    """Return value stripped if it is a string, else an empty string."""
-    return value.strip() if isinstance(value, str) else ""
-
-
 def _schema(tool):
-    return _dict(tool.get("inputSchema") or tool.get("input_schema"))
+    return tool.get("inputSchema") or tool.get("input_schema") or {}
 
 
 def _tool_stats(tools):
@@ -174,9 +163,8 @@ def _tool_stats(tools):
         if not isinstance(tool, dict):
             continue
         schema = _schema(tool)
-        props = _dict(schema.get("properties"))
-        required = schema.get("required")
-        required = [r for r in required if isinstance(r, str)] if isinstance(required, list) else []
+        props = schema.get("properties") or {}
+        required = schema.get("required") or []
         if schema.get("type") == "object":
             object_schema += 1
         if not props and not required:
@@ -185,21 +173,21 @@ def _tool_stats(tools):
             required_ok += 1
         if tool.get("outputSchema"):
             output_schema += 1
-        tdesc = _text(tool.get("description"))
+        tdesc = (tool.get("description") or "").strip()
         tool_desc_chars += len(tdesc)
-        for name, spec in props.items():
+        for spec in props.values():
             total_params += 1
             if not isinstance(spec, dict):
                 continue
-            pdesc = _text(spec.get("description"))
+            pdesc = (spec.get("description") or "").strip()
             desc_chars += len(pdesc)
             if pdesc:
                 described_params += 1
             if spec.get("enum"):
                 enum_params += 1
-            if spec.get("type") == "object" or _dict(spec.get("items")).get("type") == "object":
+            if spec.get("type") == "object" or spec.get("items", {}).get("type") == "object":
                 nested_params += 1
-        ann = _dict(tool.get("annotations"))
+        ann = tool.get("annotations") or {}
         if ann:
             has_annotations += 1
         if ann.get("readOnlyHint") is not None or ann.get("destructiveHint") is not None:
@@ -231,22 +219,17 @@ def preflight(url, timeout=5):
     seconds at most, so the nightly run stops spending hours on dead
     registry entries.
     """
-    try:
-        parts = urllib.parse.urlsplit(url)
-        host = parts.hostname
-        port = parts.port or (443 if parts.scheme == "https" else 80)
-    except ValueError:
-        # Unexpanded template URLs such as https://{HAPI_FQDN}:{HAPI_PORT}/mcp,
-        # invalid IPv6 literals, or ports outside 0-65535.
-        return "transport_error"
+    parts = urllib.parse.urlsplit(url)
+    host = parts.hostname
     if not host:
         return "dns_error"
+    port = parts.port or (443 if parts.scheme == "https" else 80)
     try:
         with socket.create_connection((host, port), timeout=timeout):
             return None
     except socket.gaierror:
         return "dns_error"
-    except socket.timeout:
+    except TimeoutError:
         return "timeout"
     except OSError:
         return "transport_error"
@@ -277,14 +260,20 @@ def probe(url, timeout=20, use_preflight=True):
             return rec
 
     started = time.time()
-    body, sid, meta = rpc(url, {
-        "jsonrpc": "2.0", "id": 1, "method": "initialize",
-        "params": {
-            "protocolVersion": PROTOCOL_VERSION,
-            "capabilities": {},
-            "clientInfo": {"name": "mcp-index", "version": "0.1"},
+    body, sid, meta = rpc(
+        url,
+        {
+            "jsonrpc": "2.0",
+            "id": 1,
+            "method": "initialize",
+            "params": {
+                "protocolVersion": PROTOCOL_VERSION,
+                "capabilities": {},
+                "clientInfo": {"name": "mcp-index", "version": "0.1"},
+            },
         },
-    }, timeout=timeout)
+        timeout=timeout,
+    )
     rec["latency_init_ms"] = int((time.time() - started) * 1000)
 
     if body is None:
@@ -310,31 +299,39 @@ def probe(url, timeout=20, use_preflight=True):
         rec["evidence"]["init"] = {"raw": "unparseable"}
         return rec
 
-    result = body.get("result") if isinstance(body, dict) else None
-    if not isinstance(result, dict) or not result:
+    result = (body or {}).get("result") if isinstance(body, dict) else None
+    if not result:
         rec["outcome"] = Outcome.PROTOCOL_ERROR
         rec["evidence"]["init"] = {"body": str(body)[:400]}
         return rec
 
     rec["protocol_version"] = result.get("protocolVersion")
-    info = _dict(result.get("serverInfo"))
+    info = result.get("serverInfo") or {}
     rec["server_name"] = info.get("name")
     rec["server_version"] = info.get("version")
     rec["session"] = bool(sid)
     rec["checks"]["initialize"] = True
 
-    try:
-        rpc(url, {"jsonrpc": "2.0", "method": "notifications/initialized"},
-            sid=sid, timeout=min(timeout, 10))
-    except Exception:  # noqa: BLE001 - notification failure is not fatal
-        pass
+    # A failed initialized notification is not fatal.
+    with contextlib.suppress(Exception):
+        rpc(
+            url,
+            {"jsonrpc": "2.0", "method": "notifications/initialized"},
+            sid=sid,
+            timeout=min(timeout, 10),
+        )
 
     started = time.time()
     tl_body, sid, tl_meta = rpc(
-        url, {"jsonrpc": "2.0", "id": 2, "method": "tools/list", "params": {}},
-        sid=sid, timeout=timeout)
+        url,
+        {"jsonrpc": "2.0", "id": 2, "method": "tools/list", "params": {}},
+        sid=sid,
+        timeout=timeout,
+    )
     rec["latency_tools_ms"] = int((time.time() - started) * 1000)
-    tools = _dict(tl_body.get("result")).get("tools") if isinstance(tl_body, dict) else None
+    tools = (
+        ((tl_body or {}).get("result") or {}).get("tools") if isinstance(tl_body, dict) else None
+    )
     if not isinstance(tools, list):
         rec["outcome"] = Outcome.PROTOCOL_ERROR
         rec["evidence"]["tools_list"] = {"body": str(tl_body)[:400], "meta": tl_meta}
@@ -349,10 +346,17 @@ def probe(url, timeout=20, use_preflight=True):
     #   result_iserror - HTTP 200, but result.isError = true. Detectable.
     #   silent_success - HTTP 200, no error flag. The agent sees a success.
     # Auth responses on call are a security boundary, not a protocol defect.
-    bad, _, bad_meta = rpc(url, {
-        "jsonrpc": "2.0", "id": 9, "method": "tools/call",
-        "params": {"name": "__mcp_index_nonexistent__", "arguments": {}},
-    }, sid=sid, timeout=timeout)
+    bad, _, bad_meta = rpc(
+        url,
+        {
+            "jsonrpc": "2.0",
+            "id": 9,
+            "method": "tools/call",
+            "params": {"name": "__mcp_index_nonexistent__", "arguments": {}},
+        },
+        sid=sid,
+        timeout=timeout,
+    )
 
     mode = "no_response"
     code = None
@@ -369,10 +373,9 @@ def probe(url, timeout=20, use_preflight=True):
                 # Some servers signal the error as plain text inside
                 # result.content and leave isError unset. A client that
                 # checks the flag sees success. Classify separately.
-                content = result.get("content")
                 text = " ".join(
                     str(part.get("text") or "")
-                    for part in (content if isinstance(content, list) else [])
+                    for part in (result.get("content") or [])
                     if isinstance(part, dict)
                 )[:600]
                 mode = "result_text_error" if KNOWN_TEXT_ERROR.search(text) else "silent_success"
@@ -392,9 +395,17 @@ def probe(url, timeout=20, use_preflight=True):
     rec["evidence"]["unknown_tool"] = {"body": str(bad)[:300], "meta": bad_meta}
 
     # Conformance check 2: an unknown method must produce -32601.
-    m_body, _, m_meta = rpc(url, {
-        "jsonrpc": "2.0", "id": 10, "method": "mcp-index/does-not-exist", "params": {},
-    }, sid=sid, timeout=timeout)
+    m_body, _, m_meta = rpc(
+        url,
+        {
+            "jsonrpc": "2.0",
+            "id": 10,
+            "method": "mcp-index/does-not-exist",
+            "params": {},
+        },
+        sid=sid,
+        timeout=timeout,
+    )
     m_err = m_body.get("error") if isinstance(m_body, dict) else None
     m_code = m_err.get("code") if isinstance(m_err, dict) else None
     rec["checks"]["unknown_method_errors"] = isinstance(m_err, dict)
@@ -403,38 +414,12 @@ def probe(url, timeout=20, use_preflight=True):
 
     # Tool name hygiene and duplicate detection.
     names = [t.get("name") for t in tools if isinstance(t, dict)]
-    names = [n for n in names if isinstance(n, str)]
     rec["stats"]["duplicate_names"] = len(names) - len(set(names))
     rec["stats"]["tools"] = len(names)
     rec["evidence"]["tool_names"] = names[:80]
 
     rec["outcome"] = Outcome.OK
     return rec
-
-
-REGISTRY_ATTEMPTS = 5
-
-
-def _registry_page(url, attempts=REGISTRY_ATTEMPTS, backoff=2.0):
-    """Fetch one registry page, retrying transient failures with exponential backoff.
-
-    A single connection reset from the registry ended the 2026-12-13 run.
-    Returns the decoded page. Raises RuntimeError after the last attempt.
-    """
-    problem = None
-    for attempt in range(attempts):
-        status, headers, raw, err = _request(url, timeout=45)
-        payload = None if err else _decode(raw, headers)
-        if not err and isinstance(payload, dict):
-            return payload
-        problem = f"registry fetch failed: {err}" if err else "registry returned an unparseable body"
-        if err and status is not None and 400 <= status < 500 and status != 429:
-            break  # a client error will not fix itself
-        if attempt < attempts - 1:
-            delay = backoff * (2 ** attempt)
-            print(f"registry: {problem}; retrying in {delay:.0f}s", flush=True)
-            time.sleep(delay)
-    raise RuntimeError(problem)
 
 
 def registry_servers(limit=100, max_pages=None, sleep=0.0):
@@ -445,9 +430,13 @@ def registry_servers(limit=100, max_pages=None, sleep=0.0):
         url = f"{REGISTRY}?limit={limit}&version=latest"
         if cursor:
             url += f"&cursor={urllib.parse.quote(cursor, safe='')}"
-        payload = _registry_page(url)
-        for entry in payload.get("servers") or []:
-            yield entry
+        _status, headers, raw, err = _request(url, timeout=45)
+        if err:
+            raise RuntimeError(f"registry fetch failed: {err}")
+        payload = _decode(raw, headers)
+        if not isinstance(payload, dict):
+            raise TypeError("registry returned an unparseable body")
+        yield from payload.get("servers") or []
         pages += 1
         cursor = (payload.get("metadata") or {}).get("nextCursor")
         if not cursor or (max_pages and pages >= max_pages):
@@ -457,9 +446,8 @@ def registry_servers(limit=100, max_pages=None, sleep=0.0):
 
 
 def remote_url(server):
-    remotes = server.get("remotes")
-    for remote in remotes if isinstance(remotes, list) else []:
-        url = remote.get("url") if isinstance(remote, dict) else None
-        if isinstance(url, str) and url.startswith("http"):
+    for remote in server.get("remotes") or []:
+        url = remote.get("url")
+        if url and url.startswith("http"):
             return url
     return None
