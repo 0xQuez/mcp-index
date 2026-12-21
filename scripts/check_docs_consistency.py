@@ -23,7 +23,8 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 README_FORBIDDEN = {
     "per-server detail": "the dashboard has no per-server detail view",
-    "trends over time": "the dashboard has no trends view",
+    # "trends over time" was forbidden while the dashboard had no trends view.
+    # The dashboard now has one (#trends, fed by history.json), so the README may describe it.
     "JSON API": "the site publishes static JSON files, not an API with endpoints",
     "Inspectability": "no code computes an inspectability metric",
 }
@@ -68,6 +69,10 @@ def main() -> int:
     )
 
     readme = read("README.md")
+    if 'id="trends"' not in page and "trends over time" in readme.lower():
+        problems.append(
+            "README.md mentions 'trends over time', but app/page.tsx has no #trends section"
+        )
     problems.extend(
         [
             f"README.md mentions {phrase!r}: {why}"
