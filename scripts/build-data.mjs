@@ -32,16 +32,11 @@ const compact = (r) => ({
 
 const rows = servers.map(compact);
 const slim = rows.map(({ d, o, ...rest }) => ({ ...rest, o }));
-const full = rows;
 
 fs.mkdirSync("public/data", { recursive: true });
 fs.writeFileSync(
   "public/data/servers.json",
   JSON.stringify({ date: summary.date, count: slim.length, servers: slim }),
-);
-fs.writeFileSync(
-  "public/data/servers-full.json",
-  JSON.stringify({ date: summary.date, count: full.length, servers: full }),
 );
 const { servers: _omit, ...summaryOnly } = summary;
 fs.writeFileSync("public/data/summary.json", JSON.stringify(summaryOnly));
