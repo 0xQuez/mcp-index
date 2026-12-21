@@ -36,7 +36,7 @@ python3 collector/aggregate.py --date YYYY-MM-DD
 npm install && npm run dev
 ```
 
-`data/snapshots/YYYY-MM-DD.jsonl` is the dataset. `data/dashboard.json` is
+`data/snapshots/YYYY-MM-DD.jsonl.gz` is the dataset. `data/dashboard.json` is
 the aggregate the site reads. Both are committed by CI.
 
 ## Adding a metric

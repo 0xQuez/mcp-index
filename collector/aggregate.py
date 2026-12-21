@@ -18,7 +18,7 @@ import sys
 from collections import Counter
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import scoring  # noqa: E402
+import scoring
 
 # Reference prices, USD per million input tokens. Stated on the site next to
 # any dollar figure. Update deliberately, never silently.
@@ -28,8 +28,13 @@ PRICES = [
     {"model": "Gemini 3.5 Pro", "input_per_m": 1.25, "as_of": "2026-11-01"},
 ]
 
-BUCKETS = [("0-1k", 0, 1000), ("1k-3k", 1000, 3000), ("3k-10k", 3000, 10000),
-           ("10k-30k", 10000, 30000), ("30k+", 30000, 10**12)]
+BUCKETS = [
+    ("0-1k", 0, 1000),
+    ("1k-3k", 1000, 3000),
+    ("3k-10k", 3000, 10000),
+    ("10k-30k", 10000, 30000),
+    ("30k+", 30000, 10**12),
+]
 
 
 def load(path):
@@ -82,21 +87,26 @@ def main():
     # verified, so they are excluded from the published set. Their count is
     # reported, not their rows.
     def verified(rec):
-        return (rec.get("outcome") == "ok"
-                and bool((rec.get("checks") or {}).get("call_testable")))
+        return rec.get("outcome") == "ok" and bool((rec.get("checks") or {}).get("call_testable"))
 
     kept = [r for r in records if verified(r)]
     dropped = Counter(
-        "auth_required" if r.get("outcome") == "auth_required"
-        else "auth_on_call" if (r.get("checks") or {}).get("unknown_tool_mode") == "auth_on_call"
-        else "dead_or_unreachable" if r.get("outcome") in
-             ("dns_error", "not_found", "transport_error", "tls_error", "timeout", "invalid_body")
-        else "protocol_error" if r.get("outcome") == "protocol_error"
+        "auth_required"
+        if r.get("outcome") == "auth_required"
+        else "auth_on_call"
+        if (r.get("checks") or {}).get("unknown_tool_mode") == "auth_on_call"
+        else "dead_or_unreachable"
+        if r.get("outcome")
+        in ("dns_error", "not_found", "transport_error", "tls_error", "timeout", "invalid_body")
+        else "protocol_error"
+        if r.get("outcome") == "protocol_error"
+        else "probe_crash"
+        if r.get("outcome") == "probe_crash"
         else "call_not_testable"
-        for r in records if not verified(r)
+        for r in records
+        if not verified(r)
     )
 
-    reachable = kept
     scored = [r for r in kept if (r.get("score") or {}).get("score") is not None]
     outcomes = Counter(r.get("outcome") for r in kept)
 
@@ -116,10 +126,6 @@ def main():
     for label, lo, hi in BUCKETS:
         hist.append({"bucket": label, "count": sum(1 for t in tokens if lo <= t < hi)})
 
-    leaderboard = sorted(
-        (r for r in scored if "est_tokens" in r.get("stats", {})),
-        key=lambda r: (-r["score"]["score"], r["stats"]["est_tokens"]))[:100]
-
     def row(r):
         s = r["stats"]
         return {
@@ -134,7 +140,9 @@ def main():
             "params_documented": s.get("params_documented", 0),
             "est_tokens": s.get("est_tokens"),
             "usd_per_turn": money(s.get("est_tokens") or 0),
-            "doc_rate": round(s.get("params_documented", 0) / s["params"], 3) if s.get("params") else None,
+            "doc_rate": round(s.get("params_documented", 0) / s["params"], 3)
+            if s.get("params")
+            else None,
             "conformance": (r.get("checks") or {}).get("unknown_tool_mode"),
             "latency_ms": r.get("latency_init_ms"),
         }
@@ -170,16 +178,16 @@ def main():
             "histogram": hist,
         },
         "grades": dict(Counter(r["score"]["grade"] for r in scored)),
-        "score_median": statistics.median([r["score"]["score"] for r in scored]) if scored else None,
-        "leaderboard": [row(r) for r in leaderboard],
+        "score_median": statistics.median([r["score"]["score"] for r in scored])
+        if scored
+        else None,
         "servers": [dict(row(r), description=(r.get("description") or "")[:200]) for r in kept],
     }
 
     os.makedirs(os.path.dirname(args.out), exist_ok=True)
     with open(args.out, "w", encoding="utf-8") as fh:
         json.dump(payload, fh, indent=1)
-    print(json.dumps({k: v for k, v in payload.items()
-                      if k not in ("leaderboard", "servers")}, indent=2)[:2000])
+    print(json.dumps({k: v for k, v in payload.items() if k != "servers"}, indent=2)[:2000])
     print(f"wrote {args.out} ({os.path.getsize(args.out)} bytes)")
 
 

@@ -5,11 +5,10 @@
   "scripts": {
     "data": "node scripts/build-data.mjs",
     "dev": "npm run data && next dev",
-    "build": "npm run data && next build",
-    "start": "next start"
+    "build": "npm run data && next build"
   },
   "dependencies": {
-    "next": "15.5.4",
+    "next": "15.5.31",
     "react": "19.1.1",
     "react-dom": "19.1.1"
   },
@@ -18,5 +17,8 @@
     "@types/react": "^19.3.0",
     "playwright-core": "^1.66.0",
     "typescript": "^5.7.3"
+  },
+  "overrides": {
+    "postcss": "^8.5.23"
   }
 }

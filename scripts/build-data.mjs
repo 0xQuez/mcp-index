@@ -30,23 +30,18 @@ const compact = (r) => ({
   la: r.latency_ms,
 });
 
+// servers.json keeps d: the leaderboard filter searches descriptions.
 const rows = servers.map(compact);
-const slim = rows.map(({ d, o, ...rest }) => ({ ...rest, o }));
-const full = rows;
 
 fs.mkdirSync("public/data", { recursive: true });
 fs.writeFileSync(
   "public/data/servers.json",
-  JSON.stringify({ date: summary.date, count: slim.length, servers: slim }),
-);
-fs.writeFileSync(
-  "public/data/servers-full.json",
-  JSON.stringify({ date: summary.date, count: full.length, servers: full }),
+  JSON.stringify({ date: summary.date, count: rows.length, servers: rows }),
 );
 const { servers: _omit, ...summaryOnly } = summary;
 fs.writeFileSync("public/data/summary.json", JSON.stringify(summaryOnly));
 
 console.log(
-  `build-data: ${slim.length} verified servers for ${summary.date}, ` +
+  `build-data: ${rows.length} verified servers for ${summary.date}, ` +
     `${summary.totals?.excluded ?? 0} excluded`,
 );
