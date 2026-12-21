@@ -1,6 +1,6 @@
 """Post-process a snapshot: compress, prune, and update the file index.
 
-    python3 collector/publish.py --dir data/snapshots --keep-days 90
+python3 collector/publish.py --dir data/snapshots --keep-days 90
 """
 
 from __future__ import annotations
@@ -14,8 +14,8 @@ import sys
 import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import probe  # noqa: E402
-import scoring  # noqa: E402
+import probe
+import scoring
 
 NAME = re.compile(r"^(\d{4}-\d{2}-\d{2})\.jsonl(\.gz)?$")
 
@@ -48,7 +48,6 @@ def rescore(path):
         for rec in records:
             fh.write(json.dumps(rec, ensure_ascii=False) + "\n")
     return changed, len(records)
-
 
 
 def main():
@@ -87,9 +86,13 @@ def main():
             pruned += 1
 
     files = sorted(n for n in os.listdir(args.dir) if n.endswith(".jsonl.gz"))
-    index = {"updated_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
-             "snapshots": files, "count": len(files),
-             "pruned": pruned, "new_this_run": len(compressed)}
+    index = {
+        "updated_at": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+        "snapshots": files,
+        "count": len(files),
+        "pruned": pruned,
+        "new_this_run": len(compressed),
+    }
     with open(os.path.join(args.dir, "index.json"), "w", encoding="utf-8") as fh:
         json.dump(index, fh, indent=2)
     print(json.dumps(index, indent=2))
