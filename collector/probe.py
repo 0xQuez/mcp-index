@@ -137,8 +137,18 @@ def refine_mode(rec):
     return rec
 
 
+def _dict(value):
+    """Return value if it is a dict, else an empty dict. Servers send any JSON shape."""
+    return value if isinstance(value, dict) else {}
+
+
+def _text(value):
+    """Return value stripped if it is a string, else an empty string."""
+    return value.strip() if isinstance(value, str) else ""
+
+
 def _schema(tool):
-    return tool.get("inputSchema") or tool.get("input_schema") or {}
+    return _dict(tool.get("inputSchema") or tool.get("input_schema"))
 
 
 def _tool_stats(tools):
@@ -164,8 +174,9 @@ def _tool_stats(tools):
         if not isinstance(tool, dict):
             continue
         schema = _schema(tool)
-        props = schema.get("properties") or {}
-        required = schema.get("required") or []
+        props = _dict(schema.get("properties"))
+        required = schema.get("required")
+        required = [r for r in required if isinstance(r, str)] if isinstance(required, list) else []
         if schema.get("type") == "object":
             object_schema += 1
         if not props and not required:
@@ -174,21 +185,21 @@ def _tool_stats(tools):
             required_ok += 1
         if tool.get("outputSchema"):
             output_schema += 1
-        tdesc = (tool.get("description") or "").strip()
+        tdesc = _text(tool.get("description"))
         tool_desc_chars += len(tdesc)
         for name, spec in props.items():
             total_params += 1
             if not isinstance(spec, dict):
                 continue
-            pdesc = (spec.get("description") or "").strip()
+            pdesc = _text(spec.get("description"))
             desc_chars += len(pdesc)
             if pdesc:
                 described_params += 1
             if spec.get("enum"):
                 enum_params += 1
-            if spec.get("type") == "object" or spec.get("items", {}).get("type") == "object":
+            if spec.get("type") == "object" or _dict(spec.get("items")).get("type") == "object":
                 nested_params += 1
-        ann = tool.get("annotations") or {}
+        ann = _dict(tool.get("annotations"))
         if ann:
             has_annotations += 1
         if ann.get("readOnlyHint") is not None or ann.get("destructiveHint") is not None:
@@ -220,11 +231,16 @@ def preflight(url, timeout=5):
     seconds at most, so the nightly run stops spending hours on dead
     registry entries.
     """
-    parts = urllib.parse.urlsplit(url)
-    host = parts.hostname
+    try:
+        parts = urllib.parse.urlsplit(url)
+        host = parts.hostname
+        port = parts.port or (443 if parts.scheme == "https" else 80)
+    except ValueError:
+        # Unexpanded template URLs such as https://{HAPI_FQDN}:{HAPI_PORT}/mcp,
+        # invalid IPv6 literals, or ports outside 0-65535.
+        return "transport_error"
     if not host:
         return "dns_error"
-    port = parts.port or (443 if parts.scheme == "https" else 80)
     try:
         with socket.create_connection((host, port), timeout=timeout):
             return None
@@ -294,14 +310,14 @@ def probe(url, timeout=20, use_preflight=True):
         rec["evidence"]["init"] = {"raw": "unparseable"}
         return rec
 
-    result = (body or {}).get("result") if isinstance(body, dict) else None
-    if not result:
+    result = body.get("result") if isinstance(body, dict) else None
+    if not isinstance(result, dict) or not result:
         rec["outcome"] = Outcome.PROTOCOL_ERROR
         rec["evidence"]["init"] = {"body": str(body)[:400]}
         return rec
 
     rec["protocol_version"] = result.get("protocolVersion")
-    info = result.get("serverInfo") or {}
+    info = _dict(result.get("serverInfo"))
     rec["server_name"] = info.get("name")
     rec["server_version"] = info.get("version")
     rec["session"] = bool(sid)
@@ -318,7 +334,7 @@ def probe(url, timeout=20, use_preflight=True):
         url, {"jsonrpc": "2.0", "id": 2, "method": "tools/list", "params": {}},
         sid=sid, timeout=timeout)
     rec["latency_tools_ms"] = int((time.time() - started) * 1000)
-    tools = ((tl_body or {}).get("result") or {}).get("tools") if isinstance(tl_body, dict) else None
+    tools = _dict(tl_body.get("result")).get("tools") if isinstance(tl_body, dict) else None
     if not isinstance(tools, list):
         rec["outcome"] = Outcome.PROTOCOL_ERROR
         rec["evidence"]["tools_list"] = {"body": str(tl_body)[:400], "meta": tl_meta}
@@ -353,9 +369,10 @@ def probe(url, timeout=20, use_preflight=True):
                 # Some servers signal the error as plain text inside
                 # result.content and leave isError unset. A client that
                 # checks the flag sees success. Classify separately.
+                content = result.get("content")
                 text = " ".join(
                     str(part.get("text") or "")
-                    for part in (result.get("content") or [])
+                    for part in (content if isinstance(content, list) else [])
                     if isinstance(part, dict)
                 )[:600]
                 mode = "result_text_error" if KNOWN_TEXT_ERROR.search(text) else "silent_success"
@@ -386,12 +403,38 @@ def probe(url, timeout=20, use_preflight=True):
 
     # Tool name hygiene and duplicate detection.
     names = [t.get("name") for t in tools if isinstance(t, dict)]
+    names = [n for n in names if isinstance(n, str)]
     rec["stats"]["duplicate_names"] = len(names) - len(set(names))
     rec["stats"]["tools"] = len(names)
     rec["evidence"]["tool_names"] = names[:80]
 
     rec["outcome"] = Outcome.OK
     return rec
+
+
+REGISTRY_ATTEMPTS = 5
+
+
+def _registry_page(url, attempts=REGISTRY_ATTEMPTS, backoff=2.0):
+    """Fetch one registry page, retrying transient failures with exponential backoff.
+
+    A single connection reset from the registry ended the 2026-12-13 run.
+    Returns the decoded page. Raises RuntimeError after the last attempt.
+    """
+    problem = None
+    for attempt in range(attempts):
+        status, headers, raw, err = _request(url, timeout=45)
+        payload = None if err else _decode(raw, headers)
+        if not err and isinstance(payload, dict):
+            return payload
+        problem = f"registry fetch failed: {err}" if err else "registry returned an unparseable body"
+        if err and status is not None and 400 <= status < 500 and status != 429:
+            break  # a client error will not fix itself
+        if attempt < attempts - 1:
+            delay = backoff * (2 ** attempt)
+            print(f"registry: {problem}; retrying in {delay:.0f}s", flush=True)
+            time.sleep(delay)
+    raise RuntimeError(problem)
 
 
 def registry_servers(limit=100, max_pages=None, sleep=0.0):
@@ -402,12 +445,7 @@ def registry_servers(limit=100, max_pages=None, sleep=0.0):
         url = f"{REGISTRY}?limit={limit}&version=latest"
         if cursor:
             url += f"&cursor={urllib.parse.quote(cursor, safe='')}"
-        status, headers, raw, err = _request(url, timeout=45)
-        if err:
-            raise RuntimeError(f"registry fetch failed: {err}")
-        payload = _decode(raw, headers)
-        if not isinstance(payload, dict):
-            raise RuntimeError("registry returned an unparseable body")
+        payload = _registry_page(url)
         for entry in payload.get("servers") or []:
             yield entry
         pages += 1
@@ -419,8 +457,9 @@ def registry_servers(limit=100, max_pages=None, sleep=0.0):
 
 
 def remote_url(server):
-    for remote in server.get("remotes") or []:
-        url = remote.get("url")
-        if url and url.startswith("http"):
+    remotes = server.get("remotes")
+    for remote in remotes if isinstance(remotes, list) else []:
+        url = remote.get("url") if isinstance(remote, dict) else None
+        if isinstance(url, str) and url.startswith("http"):
             return url
     return None

@@ -63,7 +63,8 @@ export default function Page() {
   const excl = s.totals.excluded_breakdown || {};
   const auth = (excl.auth_required ?? 0) + (excl.auth_on_call ?? 0);
   const dead = excl.dead_or_unreachable ?? 0;
-  const other = (excl.protocol_error ?? 0) + (excl.call_not_testable ?? 0);
+  const other =
+    (excl.protocol_error ?? 0) + (excl.call_not_testable ?? 0) + (excl.probe_crash ?? 0);
   const pct = (n: number) => `${((n / total) * 100).toFixed(1)}%`;
 
   const maxHist = Math.max(...s.context_tax.histogram.map((h) => h.count));
