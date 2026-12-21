@@ -45,7 +45,7 @@ records under `excluded_breakdown.probe_crash`.
              "unknown_method_errors": true, "unknown_method_code": -32601},
   "stats": {"tools": 4, "params": 8, "params_documented": 0,
             "tools_declaring_risk": 0, "duplicate_names": 0},
-  "score": {"score": 75.0, "grade": "C", "rule_version": "1.0.0"}
+  "score": {"score": 75.0, "grade": "C", "rule_version": "1.2.0"}
 }
 ```
 
