@@ -19,7 +19,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 MIT_PARAGRAPHS = [
     "Permission is hereby granted, free of charge, to any person obtaining a copy",
-    'The above copyright notice and this permission notice shall be included in all',
+    "The above copyright notice and this permission notice shall be included in all",
     'THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,',
 ]
 
@@ -44,12 +44,20 @@ def main() -> int:
     problems: list[str] = []
 
     license_text = read("LICENSE")
-    for para in MIT_PARAGRAPHS:
-        if para not in license_text:
-            problems.append(f"LICENSE is missing MIT text: {para!r}")
-    tail = license_text.split("OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\nSOFTWARE.")
+    problems.extend(
+        [
+            f"LICENSE is missing MIT text: {para!r}"
+            for para in MIT_PARAGRAPHS
+            if para not in license_text
+        ]
+    )
+    tail = license_text.split(
+        "OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\nSOFTWARE."
+    )
     if len(tail) != 2 or tail[1].strip():
-        problems.append("LICENSE has text after the MIT license body; move other license notes out of LICENSE")
+        problems.append(
+            "LICENSE has text after the MIT license body; move other license notes out of LICENSE"
+        )
     if "CC BY" in license_text:
         problems.append("LICENSE mixes in the CC BY data license note")
 
