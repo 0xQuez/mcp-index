@@ -112,7 +112,7 @@ The live dashboard at https://0xquez.github.io/mcp-index/ shows the latest snaps
 
 ## License
 
-Code: MIT. Data: CC BY 4.0.
+Code: MIT ([LICENSE](LICENSE)). Data: CC BY 4.0 ([DATA_LICENSE.md](DATA_LICENSE.md)).
 
 ## Deployment
 
