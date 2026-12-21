@@ -1,0 +1,20 @@
+# Lint and format the collector, its tests, and the check scripts.
+target-version = "py312"
+line-length = 100
+extend-exclude = ["data", "out", ".next", "node_modules"]
+
+[lint]
+select = [
+  "E4", "E7", "E9", "F",  # pycodestyle errors, pyflakes
+  "E402",                 # imports not at top of file
+  "W",                    # pycodestyle warnings
+  "I",                    # import sorting
+  "UP",                   # pyupgrade
+  "B",                    # bugbear
+  "SIM",                  # flake8-simplify
+  "PERF",                 # perflint
+  "RUF",                  # ruff-specific rules
+  "S110",                 # try-except-pass
+  "BLE001",               # blind except
+  "TRY004",               # prefer TypeError for type checks
+]

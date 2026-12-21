@@ -19,8 +19,8 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-import probe  # noqa: E402
-import scoring  # noqa: E402
+import probe
+import scoring
 
 
 def build_targets(max_pages=None):
@@ -33,23 +33,25 @@ def build_targets(max_pages=None):
         if not name or not url or name in seen:
             continue
         seen.add(name)
-        targets.append({
-            "name": name,
-            "title": server.get("title"),
-            "description": (server.get("description") or "").strip(),
-            "url": url,
-            "version": server.get("version"),
-            "repository": (server.get("repository") or {}).get("url"),
-            "published_at": ((entry.get("_meta") or {})
-                             .get("io.modelcontextprotocol.registry/official") or {}).get("publishedAt"),
-        })
+        targets.append(
+            {
+                "name": name,
+                "title": server.get("title"),
+                "description": (server.get("description") or "").strip(),
+                "url": url,
+                "version": server.get("version"),
+                "repository": (server.get("repository") or {}).get("url"),
+            }
+        )
     return targets
 
 
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", default="data/snapshots")
-    ap.add_argument("--pages", type=int, default=None, help="limit registry pages (100 servers each)")
+    ap.add_argument(
+        "--pages", type=int, default=None, help="limit registry pages (100 servers each)"
+    )
     ap.add_argument("--workers", type=int, default=12)
     ap.add_argument("--timeout", type=int, default=20)
     ap.add_argument("--limit", type=int, default=None, help="cap number of servers probed")
@@ -58,7 +60,7 @@ def main():
     started = time.time()
     targets = build_targets(args.pages)
     if args.limit:
-        targets = targets[:args.limit]
+        targets = targets[: args.limit]
     print(f"targets={len(targets)}", flush=True)
 
     os.makedirs(args.out, exist_ok=True)
@@ -70,23 +72,32 @@ def main():
     scores = []
     done = 0
 
-    with open(tmp, "w", encoding="utf-8") as fh, ThreadPoolExecutor(max_workers=args.workers) as pool:
+    with (
+        open(tmp, "w", encoding="utf-8") as fh,
+        ThreadPoolExecutor(max_workers=args.workers) as pool,
+    ):
         futures = {pool.submit(probe.probe, t["url"], args.timeout): t for t in targets}
         for future in as_completed(futures):
             target = futures[future]
             try:
                 rec = future.result()
             except Exception as exc:  # noqa: BLE001 - a crash must still yield a record
-                rec = {"url": target["url"], "outcome": "probe_crash",
-                       "evidence": {"error": f"{type(exc).__name__}: {exc}"[:300]},
-                       "checks": {}, "stats": {}}
-            rec.update({
-                "server": target["name"],
-                "title": target["title"],
-                "description": target["description"][:600],
-                "version": target["version"],
-                "repository": target["repository"],
-            })
+                rec = {
+                    "url": target["url"],
+                    "outcome": "probe_crash",
+                    "evidence": {"error": f"{type(exc).__name__}: {exc}"[:300]},
+                    "checks": {},
+                    "stats": {},
+                }
+            rec.update(
+                {
+                    "server": target["name"],
+                    "title": target["title"],
+                    "description": target["description"][:600],
+                    "version": target["version"],
+                    "repository": target["repository"],
+                }
+            )
             rec["score"] = scoring.score(rec)
             fh.write(json.dumps(rec, ensure_ascii=False) + "\n")
             counts[rec["outcome"]] += 1
@@ -94,7 +105,7 @@ def main():
                 scores.append(rec["score"]["score"])
             done += 1
             if done % 250 == 0:
-                print(f"  {done}/{len(targets)} in {int(time.time()-started)}s", flush=True)
+                print(f"  {done}/{len(targets)} in {int(time.time() - started)}s", flush=True)
 
     os.replace(tmp, path)
     elapsed = int(time.time() - started)
