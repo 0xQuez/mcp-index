@@ -55,7 +55,10 @@ export default function Page() {
     return (
       <main className="wrap">
         <div className="masthead">
-          <span className="wordmark">MCP Conformance Index</span>
+          <span className="wordmark">
+            <span className="mark" aria-hidden="true" />
+            MCP Conformance Index
+          </span>
         </div>
         <div className="lede">
           <h1>No snapshot yet</h1>
@@ -89,7 +92,10 @@ export default function Page() {
   return (
     <main className="wrap">
       <div className="masthead">
-        <span className="wordmark">MCP Conformance Index</span>
+        <span className="wordmark">
+          <span className="mark" aria-hidden="true" />
+          MCP Conformance Index
+        </span>
         <nav>
           <a href="#trends">Trends</a>
           <a href="#context-tax">Context tax</a>
@@ -115,33 +121,33 @@ export default function Page() {
         </div>
       </div>
 
-      <div className="coverage">
+      <div className="coverage card">
         <div className="coverage-head">
           <h2>What is in this index</h2>
           <span>{pct(verified)} of {fmt(total)} registry entries verified</span>
         </div>
         <div className="bar" role="img" aria-label="Verified share of the registry">
-          <i style={{ width: pct(verified), background: "var(--ink)" }} />
-          <i style={{ width: pct(auth), background: "var(--rule-strong)" }} />
-          <i style={{ width: pct(dead), background: "var(--warn)" }} />
-          <i style={{ width: pct(other), background: "var(--bad)" }} />
+          <i className="b-verified" style={{ width: pct(verified) }} />
+          <i className="b-auth" style={{ width: pct(auth) }} />
+          <i className="b-dead" style={{ width: pct(dead) }} />
+          <i className="b-other" style={{ width: pct(other) }} />
         </div>
         <div className="legend">
           <span className="denom">Share of all {fmt(total)} registry entries</span>
           <span>
-            <i style={{ background: "var(--ink)" }} />
+            <i className="b-verified" />
             Verified {fmt(verified)}
           </span>
           <span>
-            <i style={{ background: "var(--rule-strong)" }} />
+            <i className="b-auth" />
             Auth gated, excluded {fmt(auth)}
           </span>
           <span>
-            <i style={{ background: "var(--warn)" }} />
+            <i className="b-dead" />
             Dead or unreachable {fmt(dead)}
           </span>
           <span>
-            <i style={{ background: "var(--bad)" }} />
+            <i className="b-other" />
             Other {fmt(other)}
           </span>
         </div>
@@ -166,7 +172,8 @@ export default function Page() {
         </div>
         <div className="stat">
           <dt>Parameters documented</dt>
-          <dd>{(s.totals.doc_rate * 100).toFixed(0)}%</dd>
+          <dd>{(s.totals.doc_rate * 100).toFixed(0)}
+            <span className="pctsign">%</span></dd>
           <small>
             {fmt(s.totals.params_documented)} of {fmt(s.totals.params)} across {fmt(s.totals.tools)} tools
           </small>
@@ -176,7 +183,7 @@ export default function Page() {
           <dd>{s.score_median?.toFixed(1)}</dd>
           <small className="grades">
             {(["A", "B", "C", "D", "F"] as const).map((g) => (
-              <span key={g}>
+              <span key={g} className={`g-${g.toLowerCase()}`}>
                 <b>{g}</b> {fmt(s.grades[g])}
               </span>
             ))}
@@ -191,26 +198,28 @@ export default function Page() {
           recurring cost. Most servers sit under 3,000 tokens. A tail of large catalogs costs orders
           of magnitude more.
         </p>
-        <div className="hist">
-          {s.context_tax.histogram.map((h) => (
-            <div className="hist-col" key={h.bucket}>
-              <b>{fmt(h.count)}</b>
-              <div
-                className="hist-bar"
-                style={{ height: `${Math.max(4, (h.count / maxHist) * 180)}px` }}
-                title={`${h.bucket} tokens: ${h.count} servers`}
-              />
-              <span>{h.bucket}</span>
-            </div>
-          ))}
+        <div className="card hist-card">
+          <div className="hist">
+            {s.context_tax.histogram.map((h) => (
+              <div className="hist-col" key={h.bucket}>
+                <b>{fmt(h.count)}</b>
+                <div
+                  className="hist-bar"
+                  style={{ height: `${Math.max(4, (h.count / maxHist) * 180)}px` }}
+                  title={`${h.bucket} tokens: ${h.count} servers`}
+                />
+                <span>{h.bucket}</span>
+              </div>
+            ))}
+          </div>
+          <p className="note hist-note">
+            Worst observed: {fmt(s.context_tax.max)} tokens. At the median, a turn costs{" "}
+            {s.context_tax.prices
+              .map((p) => `$${money(s.context_tax.median, p.input_per_m)} (${p.model})`)
+              .join(", ")}
+            . Reference prices as of {s.context_tax.prices[0]?.as_of}.
+          </p>
         </div>
-        <p className="note" style={{ marginTop: 20 }}>
-          Worst observed: {fmt(s.context_tax.max)} tokens. At the median, a turn costs{" "}
-          {s.context_tax.prices
-            .map((p) => `$${money(s.context_tax.median, p.input_per_m)} (${p.model})`)
-            .join(", ")}
-          . Reference prices as of {s.context_tax.prices[0]?.as_of}.
-        </p>
       </section>
 
       <section>
@@ -265,7 +274,7 @@ export default function Page() {
         </section>
       )}
 
-      <section id="servers">
+      <section id="servers" className="servers">
         <h2>Servers</h2>
         <p className="note">
           Every interrogated server, with its score, tool count, and context tax. Sort by context tax
@@ -279,7 +288,7 @@ export default function Page() {
           Code MIT, data CC BY 4.0. Scores recomputed under rule v{s.rule_version}. Method in{" "}
           <a href="https://github.com/0xQuez/mcp-index/blob/main/docs/SCORING.md">docs/SCORING.md</a>.
         </span>
-        <span>
+        <span className="flinks">
           <a href={`${BASE_PATH}/data/servers.json`}>servers.json</a>{" "}
           <a href={`${BASE_PATH}/data/summary.json`}>summary.json</a>{" "}
           <a href={`${BASE_PATH}/data/history.json`}>history.json</a>

@@ -32,6 +32,18 @@ const COLS: { key: SortKey | null; label: string; num?: boolean; hideSm?: boolea
   { key: "la", label: "Latency", num: true, hideSm: true },
 ];
 
+// Lets a long server id wrap after ".", "/" or "-" on narrow screens instead of
+// forcing the table wider than the phone. Renders the same text.
+function breakableId(id: string) {
+  const parts = id.split(/(?<=[.\/-])/);
+  return parts.map((part, i) => (
+    <span key={i}>
+      {part}
+      {i < parts.length - 1 ? <wbr /> : null}
+    </span>
+  ));
+}
+
 export default function Leaderboard() {
   const [data, setData] = useState<Payload | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -102,7 +114,7 @@ export default function Leaderboard() {
   };
 
   return (
-    <>
+    <div className="panel">
       <div className="controls">
         <input
           value={q}
@@ -121,7 +133,7 @@ export default function Leaderboard() {
             {COLS.map((c) => (
               <th
                 key={c.label}
-                className={c.num ? "n" : undefined}
+                className={[c.num ? "n" : "", c.hideSm ? "hide-sm" : ""].filter(Boolean).join(" ")}
                 onClick={() => click(c.key)}
                 aria-sort={c.key === sort ? (dir === 1 ? "ascending" : "descending") : "none"}
               >
@@ -136,7 +148,7 @@ export default function Leaderboard() {
             <tr key={r.n}>
               <td>
                 <div className="server-name">{r.t || r.n}</div>
-                <div className="tag">{r.n}</div>
+                <div className="tag">{breakableId(r.n)}</div>
                 {r.d ? <div className="server-desc">{r.d}</div> : null}
               </td>
               <td className="n">
@@ -164,23 +176,10 @@ export default function Leaderboard() {
       </table>
 
       {rows.length > limit ? (
-        <div className="controls" style={{ borderTop: "none" }}>
-          <button
-            onClick={() => setLimit(limit + 200)}
-            style={{
-              font: "inherit",
-              fontSize: 13,
-              padding: "8px 14px",
-              border: "1px solid var(--rule-strong)",
-              background: "var(--surface)",
-              color: "var(--ink)",
-              cursor: "pointer",
-            }}
-          >
-            Show 200 more
-          </button>
+        <div className="more">
+          <button onClick={() => setLimit(limit + 200)}>Show 200 more</button>
         </div>
       ) : null}
-    </>
+    </div>
   );
 }

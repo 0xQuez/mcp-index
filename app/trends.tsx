@@ -19,6 +19,7 @@ type Series = {
   title: string;
   sub: string;
   color: string;
+  tone: "ink" | "warn" | "bad";
   format: (v: number) => string;
   ticks: (lo: number, hi: number) => number[];
 };
@@ -31,7 +32,8 @@ const SERIES: Series[] = [
     key: "verified_share",
     title: "Verified share",
     sub: "verified servers / registry entries",
-    color: "var(--ink)",
+    color: "var(--c-ink)",
+    tone: "ink",
     format: pct,
     ticks: (lo, hi) => [lo, (lo + hi) / 2, hi],
   },
@@ -39,7 +41,8 @@ const SERIES: Series[] = [
     key: "median_context_tax",
     title: "Median context tax",
     sub: "tokens per turn, verified servers",
-    color: "var(--warn)",
+    color: "var(--c-warn)",
+    tone: "warn",
     format: tokens,
     ticks: (lo, hi) => [lo, (lo + hi) / 2, hi],
   },
@@ -47,15 +50,19 @@ const SERIES: Series[] = [
     key: "no_error_share",
     title: "No-error share",
     sub: "invalid call answered with no error signal",
-    color: "var(--bad)",
+    color: "var(--c-bad)",
+    tone: "bad",
     format: pct,
     ticks: (lo, hi) => [lo, (lo + hi) / 2, hi],
   },
 ];
 
-const W = 360;
-const H = 170;
-const PAD = { top: 12, right: 10, bottom: 24, left: 46 };
+// Chart geometry from the Warm Technical Ledger design: a taller plot, roomier axis
+// labels, an end dot on the latest snapshot, and two in-between date labels.
+const W = 440;
+const H = 236;
+const PAD = { top: 14, right: 14, bottom: 30, left: 66 };
+const MID_DATES = ["2026-11-23", "2026-12-07"];
 
 const dayNumber = (d: string) => Date.parse(`${d}T00:00:00Z`) / 86_400_000;
 const shortDate = (d: string) =>
@@ -105,11 +112,15 @@ function Chart({ days, s }: { days: HistoryDay[]; s: Series }) {
   const last = points[points.length - 1];
   const first = points[0];
 
+  const midLabels = MID_DATES.map((d) => points.find((p) => p.date === d)).filter(
+    (p): p is { date: string; t: number; v: number } => p !== undefined && p !== first && p !== last,
+  );
+
   return (
-    <figure className="trend">
+    <figure className={`trend tone-${s.tone}`}>
       <figcaption>
         <span className="trend-title">
-          <i style={{ background: s.color }} />
+          <i />
           {s.title}
         </span>
         <b>{s.format(last.v)}</b>
@@ -120,26 +131,55 @@ function Chart({ days, s }: { days: HistoryDay[]; s: Series }) {
         role="img"
         aria-label={`${s.title} from ${first.date} to ${last.date}: ${s.format(first.v)} to ${s.format(last.v)}`}
       >
-        {s.ticks(yLo, yHi).map((t) => (
+        {s.ticks(yLo, yHi).map((t, i) => (
           <g key={t}>
-            <line x1={PAD.left} x2={W - PAD.right} y1={y(t)} y2={y(t)} className="trend-grid" />
-            <text x={PAD.left - 6} y={y(t) + 3.5} textAnchor="end" className="trend-tick">
+            <line
+              x1={PAD.left}
+              x2={W - PAD.right}
+              y1={y(t)}
+              y2={y(t)}
+              className={i === 0 ? "trend-grid base" : "trend-grid"}
+            />
+            <text x={PAD.left - 10} y={y(t) + 4} textAnchor="end" className="trend-tick halo">
               {s.format(t)}
             </text>
           </g>
         ))}
         {segments.map((pts, i) => (
-          <polyline key={i} points={pts} fill="none" stroke={s.color} strokeWidth={1.6} />
+          <polyline
+            key={i}
+            points={pts}
+            fill="none"
+            stroke={s.color}
+            strokeWidth={1.8}
+            strokeLinejoin="round"
+            strokeLinecap="round"
+          />
         ))}
+        {/* Per-day hover tooltips stay, as invisible hit targets on the line. */}
         {points.map((p) => (
-          <circle key={p.date} cx={x(p.t)} cy={y(p.v)} r={2.2} fill={s.color}>
+          <circle key={p.date} cx={x(p.t)} cy={y(p.v)} r={5} fill="transparent">
             <title>{`${p.date}: ${s.format(p.v)}`}</title>
           </circle>
         ))}
-        <text x={PAD.left} y={H - 6} className="trend-tick">
+        <circle cx={x(last.t)} cy={y(last.v)} r={6.5} fill={s.color} opacity={0.18} />
+        <circle
+          cx={x(last.t)}
+          cy={y(last.v)}
+          r={3.4}
+          fill={s.color}
+          stroke="var(--chart-bg)"
+          strokeWidth={1.5}
+        />
+        <text x={PAD.left} y={H - 8} className="trend-tick">
           {shortDate(first.date)}
         </text>
-        <text x={W - PAD.right} y={H - 6} textAnchor="end" className="trend-tick">
+        {midLabels.map((p) => (
+          <text key={p.date} x={x(p.t)} y={H - 8} textAnchor="middle" className="trend-tick">
+            {shortDate(p.date)}
+          </text>
+        ))}
+        <text x={W - PAD.right} y={H - 8} textAnchor="end" className="trend-tick">
           {shortDate(last.date)}
         </text>
       </svg>
