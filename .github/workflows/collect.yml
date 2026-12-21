@@ -60,9 +60,9 @@ jobs:
           verified = d["totals"]["verified"]
           print(f"registry={total} verified={verified} excluded={d['totals']['excluded']}")
           if total < 30000:
-              sys.exit(f"FAIL: only {total} registry entries, expected ~40500")
+              sys.exit(f"FAIL: only {total} registry entries, minimum 30000")
           if verified < 10000:
-              sys.exit(f"FAIL: only {verified} verified servers, expected ~18000")
+              sys.exit(f"FAIL: only {verified} verified servers, minimum 10000")
           if not d.get("servers"):
               sys.exit("FAIL: no servers in the published set")
           if d["totals"]["excluded"] + verified != total:

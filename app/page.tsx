@@ -5,6 +5,7 @@ import { BASE_PATH } from "./base-path";
 
 type Summary = {
   date: string;
+  rule_version: string;
   totals: Record<string, number> & {
     registry_entries: number;
     verified: number;
@@ -94,7 +95,7 @@ export default function Page() {
           <span>Snapshot {s.date}</span>
           <span>{fmt(verified)} verified servers</span>
           <span>{fmt(excluded)} entries excluded</span>
-          <span>Rule v1.2.0</span>
+          <span>Rule v{s.rule_version}</span>
         </div>
       </div>
 
@@ -237,7 +238,7 @@ export default function Page() {
 
       <footer>
         <span>
-          Code MIT, data CC BY 4.0. Scores recomputed under rule v1.2.0. Method in{" "}
+          Code MIT, data CC BY 4.0. Scores recomputed under rule v{s.rule_version}. Method in{" "}
           <a href="https://github.com/0xQuez/mcp-index/blob/main/docs/SCORING.md">docs/SCORING.md</a>.
         </span>
         <span>
