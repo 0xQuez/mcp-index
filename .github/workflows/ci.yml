@@ -1,0 +1,61 @@
+name: ci
+
+# Checks for pull requests and pushes to main.
+# The daily data commit is pushed with GITHUB_TOKEN, which does not start workflows,
+# so this does not run on snapshot commits.
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  python:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Install ruff
+        run: pip install ruff==0.17.8
+      - run: ruff check .
+      - run: ruff format --check .
+      - name: Unit tests
+        run: |
+          if [ -d tests ]; then
+            python3 -m unittest discover -s tests -v
+          else
+            echo "no tests/ directory yet"
+          fi
+      - name: Repository checks
+        run: |
+          for check in scripts/check_*.py; do
+            [ -e "$check" ] || continue
+            echo "== $check"
+            python3 "$check"
+          done
+
+  site:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "22"
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: npx tsc --noEmit
+      - name: Dependency audit
+        run: npm audit --audit-level=high
+      - name: Build and check the export under /mcp-index/
+        run: node scripts/check-pages-export.mjs

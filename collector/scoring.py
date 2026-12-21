@@ -48,33 +48,55 @@ def subscores(rec):
             conf += 0.4
 
     tools = stats.get("tools") or 0
-    schema = _ratio(stats.get("object_schemas", 0) + stats.get("required_ok", 0), 2 * tools) if tools else None
+    schema = (
+        _ratio(stats.get("object_schemas", 0) + stats.get("required_ok", 0), 2 * tools)
+        if tools
+        else None
+    )
     doc = _ratio(stats.get("params_documented", 0), stats.get("params", 0))
     safety = _ratio(stats.get("tools_declaring_risk", 0), tools) if tools else None
 
     return {
-        "reachability": {"value": 1.0 if checks.get("tools_list") else 0.0,
-                         "weight": 0,
-                         "raw": {"initialize": bool(checks.get("initialize")),
-                                 "tools_list": bool(checks.get("tools_list")),
-                                 "note": "gate only, not weighted"}},
-        "conformance": {"value": None if conf is None else round(conf, 4),
-                        "weight": WEIGHTS["conformance"],
-                        "raw": {"unknown_tool_mode": checks.get("unknown_tool_mode"),
-                                "unknown_method_errors": bool(checks.get("unknown_method_errors")),
-                                "unknown_tool_code": checks.get("unknown_tool_code")}},
-        "schema": {"value": None if schema is None else round(schema, 4),
-                   "weight": WEIGHTS["schema"],
-                   "raw": {"object_schemas": stats.get("object_schemas", 0),
-                           "required_ok": stats.get("required_ok", 0), "tools": tools}},
-        "documentation": {"value": None if doc is None else round(doc, 4),
-                          "weight": WEIGHTS["documentation"],
-                          "raw": {"params_documented": stats.get("params_documented", 0),
-                                  "params": stats.get("params", 0)}},
-        "safety": {"value": None if safety is None else round(safety, 4),
-                   "weight": WEIGHTS["safety"],
-                   "raw": {"tools_declaring_risk": stats.get("tools_declaring_risk", 0),
-                           "tools": tools}},
+        "reachability": {
+            "value": 1.0 if checks.get("tools_list") else 0.0,
+            "weight": 0,
+            "raw": {
+                "initialize": bool(checks.get("initialize")),
+                "tools_list": bool(checks.get("tools_list")),
+                "note": "gate only, not weighted",
+            },
+        },
+        "conformance": {
+            "value": None if conf is None else round(conf, 4),
+            "weight": WEIGHTS["conformance"],
+            "raw": {
+                "unknown_tool_mode": checks.get("unknown_tool_mode"),
+                "unknown_method_errors": bool(checks.get("unknown_method_errors")),
+                "unknown_tool_code": checks.get("unknown_tool_code"),
+            },
+        },
+        "schema": {
+            "value": None if schema is None else round(schema, 4),
+            "weight": WEIGHTS["schema"],
+            "raw": {
+                "object_schemas": stats.get("object_schemas", 0),
+                "required_ok": stats.get("required_ok", 0),
+                "tools": tools,
+            },
+        },
+        "documentation": {
+            "value": None if doc is None else round(doc, 4),
+            "weight": WEIGHTS["documentation"],
+            "raw": {
+                "params_documented": stats.get("params_documented", 0),
+                "params": stats.get("params", 0),
+            },
+        },
+        "safety": {
+            "value": None if safety is None else round(safety, 4),
+            "weight": WEIGHTS["safety"],
+            "raw": {"tools_declaring_risk": stats.get("tools_declaring_risk", 0), "tools": tools},
+        },
     }
 
 
@@ -107,13 +129,14 @@ def score(rec):
         }
 
     parts = subscores(rec)
-    available = {k: v for k, v in parts.items()
-                 if v["value"] is not None and v["weight"] > 0}
+    available = {k: v for k, v in parts.items() if v["value"] is not None and v["weight"] > 0}
     weight_sum = sum(v["weight"] for v in available.values())
     if not weight_sum:
         total = None
     else:
-        total = round(100 * sum(v["value"] * v["weight"] for v in available.values()) / weight_sum, 1)
+        total = round(
+            100 * sum(v["value"] * v["weight"] for v in available.values()) / weight_sum, 1
+        )
     return {
         "score": total,
         "grade": grade_for(total),

@@ -55,9 +55,15 @@ def main():
 
     scripts = json.loads(read("package.json")).get("scripts", {})
     if "start" in scripts:
-        problems.append(f'package.json still has a "start" script ({scripts["start"]!r}); next start cannot serve output: "export"')
+        problems.append(
+            f'package.json still has a "start" script ({scripts["start"]!r}); next start cannot serve output: "export"'
+        )
 
-    entries = [ln.strip() for ln in read(".gitignore").splitlines() if ln.strip() and not ln.startswith("#")]
+    entries = [
+        ln.strip()
+        for ln in read(".gitignore").splitlines()
+        if ln.strip() and not ln.startswith("#")
+    ]
     seen = set()
     for entry in entries:
         key = entry.rstrip("/")
