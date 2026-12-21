@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import Leaderboard from "./leaderboard";
+import Trends, { type HistoryDay } from "./trends";
 import { BASE_PATH } from "./base-path";
 
 type Summary = {
@@ -25,6 +26,15 @@ type Summary = {
   score_median: number;
   conformance_modes: Record<string, number>;
 };
+
+const SNAPSHOTS_URL = "https://github.com/0xQuez/mcp-index/tree/main/data/snapshots";
+
+function loadHistory(): HistoryDay[] {
+  // Written by scripts/build-data.mjs before `next build`.
+  const file = path.join(process.cwd(), "public", "data", "history.json");
+  if (!fs.existsSync(file)) return [];
+  return (JSON.parse(fs.readFileSync(file, "utf8")) as { days: HistoryDay[] }).days;
+}
 
 function loadSummary(): Summary | null {
   const file = path.join(process.cwd(), "data", "dashboard.json");
@@ -72,6 +82,8 @@ export default function Page() {
   const silent = s.conformance_modes["silent_success"] ?? 0;
   const textErr = s.conformance_modes["result_text_error"] ?? 0;
   const errObj = s.conformance_modes["error_object"] ?? 0;
+  const history = loadHistory();
+  const today = history.find((d) => d.date === s.date) ?? history[history.length - 1];
   const isErr = s.conformance_modes["result_iserror"] ?? 0;
 
   return (
@@ -79,18 +91,21 @@ export default function Page() {
       <div className="masthead">
         <span className="wordmark">MCP Conformance Index</span>
         <nav>
+          <a href="#trends">Trends</a>
           <a href="#context-tax">Context tax</a>
           <a href="#servers">Servers</a>
           <a href={`${BASE_PATH}/data/servers.json`}>JSON</a>
+          <a href={SNAPSHOTS_URL}>Raw snapshots</a>
           <a href="https://github.com/0xQuez/mcp-index">Source</a>
         </nav>
       </div>
 
       <div className="lede">
-        <h1>What every MCP server costs your agent</h1>
+        <h1>MCP Conformance Index</h1>
         <p>
-          A daily probe of the public MCP registry. It measures tool documentation and the token
-          cost of each server&#39;s tool catalog. Only servers verified end to end are listed.
+          A daily probe of every remote server in the public MCP registry. It checks whether each
+          server answers, fails detectably on an invalid call, documents its tools, and what its
+          tool catalog costs your agent per turn. Only servers verified end to end are listed.
         </p>
         <div className="stamp">
           <span>Snapshot {s.date}</span>
@@ -224,9 +239,31 @@ export default function Page() {
             <dt>False success</dt>
             <dd>{fmt(silent)}</dd>
             <small>no error signal at all</small>
+            {today?.top_no_error_publisher && today.top_no_error_publisher_share !== null && (
+              <small className="concentration">
+                {fmt(today.top_no_error_publisher_count)} of {fmt(today.no_error)} ({
+                  (today.top_no_error_publisher_share * 100).toFixed(1)
+                }
+                %) come from one publisher, <code>{today.top_no_error_publisher}</code>
+              </small>
+            )}
           </div>
         </dl>
       </section>
+
+      {history.length > 1 && (
+        <section id="trends">
+          <h2>Trends over time</h2>
+          <p className="note">
+            One point per daily snapshot, {history[0].date} to {history[history.length - 1].date} (
+            {history.length} snapshots). Each point is recomputed from that day&#39;s raw records
+            with the same definitions as today&#39;s numbers. Gaps in a line are days with no
+            snapshot. The raw records behind every point are in the{" "}
+            <a href={SNAPSHOTS_URL}>daily snapshots on GitHub</a>.
+          </p>
+          <Trends days={history} />
+        </section>
+      )}
 
       <section id="servers">
         <h2>Servers</h2>
@@ -244,7 +281,8 @@ export default function Page() {
         </span>
         <span>
           <a href={`${BASE_PATH}/data/servers.json`}>servers.json</a>{" "}
-          <a href={`${BASE_PATH}/data/summary.json`}>summary.json</a>
+          <a href={`${BASE_PATH}/data/summary.json`}>summary.json</a>{" "}
+          <a href={`${BASE_PATH}/data/history.json`}>history.json</a>
         </span>
       </footer>
     </main>
