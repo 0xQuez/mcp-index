@@ -46,28 +46,50 @@ def main() -> int:
     if f"v{rule}" not in title:
         problems.append(f"docs/SCORING.md title {title!r} does not name rule v{rule}")
 
-    for found in re.findall(r'"rule_version":\s*"([^"]+)"', read("docs/DATA.md")):
-        if found != rule:
-            problems.append(f"docs/DATA.md example uses rule_version {found}, code uses {rule}")
+    problems.extend(
+        [
+            f"docs/DATA.md example uses rule_version {found}, code uses {rule}"
+            for found in re.findall(r'"rule_version":\s*"([^"]+)"', read("docs/DATA.md"))
+            if found != rule
+        ]
+    )
 
     if "data/snapshots/YYYY-MM-DD.jsonl.gz" not in read("CONTRIBUTING.md"):
-        problems.append("CONTRIBUTING.md does not name the dataset data/snapshots/YYYY-MM-DD.jsonl.gz")
+        problems.append(
+            "CONTRIBUTING.md does not name the dataset data/snapshots/YYYY-MM-DD.jsonl.gz"
+        )
 
     page = read("app/page.tsx")
-    for found in re.findall(r"rule v\d+\.\d+\.\d+", page, re.I):
-        problems.append(f"app/page.tsx hardcodes {found!r}; read rule_version from the data")
+    problems.extend(
+        [
+            f"app/page.tsx hardcodes {found!r}; read rule_version from the data"
+            for found in re.findall(r"rule v\d+\.\d+\.\d+", page, re.I)
+        ]
+    )
 
     readme = read("README.md")
-    for phrase, why in README_FORBIDDEN.items():
-        if phrase.lower() in readme.lower():
-            problems.append(f"README.md mentions {phrase!r}: {why}")
-    for link in ("docs/DATA.md", "docs/SCORING.md", "CONTRIBUTING.md"):
-        if f"]({link})" not in readme:
-            problems.append(f"README.md does not link {link}")
+    problems.extend(
+        [
+            f"README.md mentions {phrase!r}: {why}"
+            for phrase, why in README_FORBIDDEN.items()
+            if phrase.lower() in readme.lower()
+        ]
+    )
+    problems.extend(
+        [
+            f"README.md does not link {link}"
+            for link in ("docs/DATA.md", "docs/SCORING.md", "CONTRIBUTING.md")
+            if f"]({link})" not in readme
+        ]
+    )
 
     workflow = read(".github/workflows/collect.yml")
-    for found in re.findall(r"expected ~\d+", workflow):
-        problems.append(f".github/workflows/collect.yml gate message quotes a stale count: {found!r}")
+    problems.extend(
+        [
+            f".github/workflows/collect.yml gate message quotes a stale count: {found!r}"
+            for found in re.findall(r"expected ~\d+", workflow)
+        ]
+    )
 
     if problems:
         print("check_docs_consistency: FAIL")
