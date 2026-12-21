@@ -107,6 +107,11 @@ if (!chrome) {
 }
 server.close();
 
+if (!problems.length) {
+  const d = spawnSync(process.execPath, ["scripts/check-description-search.mjs"], { stdio: "inherit" });
+  if (d.status !== 0) problems.push("description search check failed");
+}
+
 if (problems.length) {
   console.log("check-pages-export: FAIL");
   for (const p of [...new Set(problems)]) console.log("  " + p);
