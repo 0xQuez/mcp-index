@@ -138,7 +138,7 @@ Verified set only, snapshot 2026-12-16. The live dashboard always shows the late
 
 ## License
 
-Code: MIT. Data: CC BY 4.0.
+Code: MIT ([LICENSE](LICENSE)). Data: CC BY 4.0 ([DATA_LICENSE.md](DATA_LICENSE.md)).
 
 ## Deployment
 
