@@ -1,0 +1,23 @@
+{
+  "date": "2026-12-23",
+  "generated_at": "2026-12-23T10:52:21Z",
+  "elapsed_s": 1689,
+  "targets": 74633,
+  "outcomes": {
+    "auth_required": 23306,
+    "tls_error": 452,
+    "ok": 40553,
+    "dns_error": 1749,
+    "not_found": 1998,
+    "protocol_error": 2556,
+    "transport_error": 3071,
+    "invalid_body": 425,
+    "timeout": 523
+  },
+  "scored": 40553,
+  "score_median": 89.5,
+  "score_mean": 81.6,
+  "score_p90": 100.0,
+  "file": "2026-12-23.jsonl",
+  "rule_version": "1.2.0"
+}
