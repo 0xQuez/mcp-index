@@ -1,0 +1,23 @@
+{
+  "date": "2027-01-02",
+  "generated_at": "2027-01-02T11:05:06Z",
+  "elapsed_s": 1760,
+  "targets": 84180,
+  "outcomes": {
+    "auth_required": 26203,
+    "tls_error": 568,
+    "ok": 46250,
+    "not_found": 2146,
+    "dns_error": 1649,
+    "protocol_error": 2680,
+    "transport_error": 3769,
+    "invalid_body": 436,
+    "timeout": 479
+  },
+  "scored": 46249,
+  "score_median": 89.5,
+  "score_mean": 82.5,
+  "score_p90": 100.0,
+  "file": "2027-01-02.jsonl",
+  "rule_version": "1.2.0"
+}
